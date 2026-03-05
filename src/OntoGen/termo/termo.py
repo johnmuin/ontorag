@@ -19,6 +19,17 @@ from prompt import (
     prompt_triplets,
 )
 from thinc.api import require_gpu, set_gpu_allocator
+import sys
+
+# Import the new universal llm adapter 
+try:
+    from llm_adapter import query_llm
+except ImportError:
+    # If termo is not run directly but imported, handle relative paths
+    parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if parent_dir not in sys.path:
+        sys.path.append(parent_dir)
+    from llm_adapter import query_llm
 
 
 class Termo(dict):
@@ -50,14 +61,7 @@ class Termo(dict):
         self.remove_substrings = remove_substrings
         self["terms"] = []
         self["acronyms"] = {}
-        if backend == "ollama":
-            self.query_fn = self.query_ollama
-        elif backend == "anthropic":
-            self.query_fn = self.query_anthropic
-        else:
-            raise ValueError(
-                f"Unknown backend: '{backend}'. Available backends are 'ollama' and 'anthropic'"
-            )
+        self.query_fn = query_llm
 
     def extract_terms(
         self, model, space_separator=True, max_length_split=2000, remove_hallucinated=True, **kwargs
@@ -147,44 +151,12 @@ class Termo(dict):
         return self["definitions"]
 
     def query_anthropic(self, model, prompt, **kwargs):
-        """
-        Query the Anthropic API with a given prompt.
-
-        Args:
-            model (str): Anthropic model name.
-            prompt (str): Prompt to send.
-            **kwargs: Extra parameters (ignored here).
-
-        Returns:
-            str: Textual response from the model.
-        """
-        client = anthropic.Anthropic(
-            api_key=os.environ["ANTHROPIC_API_KEY"],
-        )
-        message = client.messages.create(
-            model=model,
-            max_tokens=8000,
-            temperature=0.3,
-            messages=[
-                {"role": "user", "content": [{"type": "text", "text": prompt}]}
-            ],
-        )
-        return message.content[0].text
+        """Deprecated: Use query_fn instead."""
+        return self.query_fn(model, prompt, **kwargs)
 
     def query_ollama(self, model, prompt, **kwargs):
-        """
-        Query Ollama with a given prompt.
-
-        Args:
-            model (str): Ollama model name.
-            prompt (str): Prompt to send.
-            **kwargs: Extra parameters passed to Ollama.
-
-        Returns:
-            str: Response string from the model.
-        """
-        response = ollama.generate(model=model, prompt=prompt, **kwargs)
-        return response["response"]
+        """Deprecated: Use query_fn instead."""
+        return self.query_fn(model, prompt, **kwargs)
 
     def postprocess_terms(
         self, all_terms, remove_duplicates=True, remove_substrings=True
@@ -330,8 +302,8 @@ class Termo(dict):
             if len(chunk.replace("\n", "").strip()) == 0:
                 continue
             prompt = prompt_abstract.format(text=chunk)
-            response = self.query_ollama(model, prompt, **kwargs)
-            for l in response.split("\n"):
+            response = self.query_fn(model, prompt, **kwargs)
+            for l in (response or "").split("\n"):
                 if len(l) > 0 and l[0] == "-" and len(l[1:].strip()) > 0:
                     list_terms.append(l[1:].strip())
 
@@ -381,9 +353,9 @@ class Termo(dict):
             prompt = prompt_triplets.format(
                 CONTEXT=chunk, VOCABULARY="\n".join(set_terms)
             )
-            response = self.query_ollama(model, prompt, **kwargs)
+            response = self.query_fn(model, prompt, **kwargs)
 
-            for l in response.split("\n"):
+            for l in (response or "").split("\n"):
                 if len(l) > 0 and l[0] == "-" and len(l[1:].strip()) > 0:
                     l = l[1:].strip()
                     split = l.split(">")
@@ -431,9 +403,9 @@ class Termo(dict):
             prompt = prompt_definitions.format(
                 CONTEXT=chunk, VOCABULARY="\n".join(set_terms)
             )
-            response = self.query_ollama(model, prompt, **kwargs)
+            response = self.query_fn(model, prompt, **kwargs)
 
-            for l in response.split("\n"):
+            for l in (response or "").split("\n"):
                 if (
                     len(l) > 0
                     and l[0] == "-"
@@ -495,9 +467,9 @@ class Termo(dict):
             prompt = prompt_acronym.format(
                 CONTEXT=chunk, VOCABULARY="\n".join(set_terms)
             )
-            response = self.query_ollama(model, prompt, **kwargs)
+            response = self.query_fn(model, prompt, **kwargs)
             acronyms = {}
-            for l in response.split("\n"):
+            for l in (response or "").split("\n"):
                 if len(l) > 0:
                     split = l.split(":")
                     if len(split) != 2:
@@ -520,10 +492,10 @@ class Termo(dict):
         prompt = prompt_acronym.format(
             CONTEXT=text, VOCABULARY="\n".join(set_terms)
         )
-        response = self.query_ollama(model, prompt, **params)
+        response = self.query_fn(model, prompt, **params)
         acronyms = {}
 
-        for l in response["response"].split("\n"):
+        for l in (response or "").split("\n"):
             if len(l) > 0:
                 split = l.split(":")
                 if len(split) != 2:

@@ -6,7 +6,7 @@ import logging
 import random
 from pathlib import Path
 
-import ollama
+from llm_adapter import query_llm
 from utils import read_text, write_text
 
 logging.basicConfig(level=logging.INFO)
@@ -128,7 +128,7 @@ def llm_format_cats(
     options (dict): Dictionary with options to use in the model.
     """
     formated_prompt = prompt_correct_format_cats.format(CATEGORIES=cats)
-    response = ollama.chat(
+    result = query_llm(
         model=model,
         messages=[
             {
@@ -138,11 +138,10 @@ def llm_format_cats(
         ],
         options=options,
     )
-    result = response["message"]["content"]
 
     max_retry = 3
     while "Main Category" not in result or "    Subcategory" not in result:
-        response = ollama.chat(
+        result = query_llm(
             model=model,
             messages=[
                 {
@@ -160,7 +159,6 @@ def llm_format_cats(
             ],
             options=options,
         )
-        result = response["message"]["content"]
         max_retry -= 1
         if max_retry == 0:
             break
@@ -180,7 +178,7 @@ def llm_synthesize_cats(cats, model, options):
     options (dict): Dictionary with options to use in the model.
     """
     formated_prompt = prompt_synthesize_cats.format(CATEGORIES=cats)
-    response = ollama.chat(
+    result = query_llm(
         model=model,
         messages=[
             {
@@ -190,9 +188,8 @@ def llm_synthesize_cats(cats, model, options):
         ],
         options=options,
     )
-    result = response["message"]["content"]
     if "Main Category" not in result or "    Subcategory" not in result:
-        response = ollama.chat(
+        result = query_llm(
             model=model,
             messages=[
                 {
@@ -202,7 +199,6 @@ def llm_synthesize_cats(cats, model, options):
             ],
             options=options,
         )
-        result = response["message"]["content"]
     return result
 
 
@@ -326,7 +322,7 @@ def generate_categories(
         formated_prompt = prompt_generate_cats.format(
             CONTEXT=context, TOPIC=main_topic
         )
-        response = ollama.chat(
+        result = query_llm(
             model=generation_model,
             messages=[
                 {
@@ -336,8 +332,8 @@ def generate_categories(
             ],
             options=generation_model_options,
         )
-        responses.append(response["message"]["content"])
-        logging.info(response["message"]["content"])
+        responses.append(result)
+        logging.info(result)
 
     formated_responses = []
     responses = [c for c in responses if len(c.strip()) > 0]

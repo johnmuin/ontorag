@@ -10,13 +10,11 @@ import re
 from collections import defaultdict
 from pathlib import Path
 import time
-
-import ollama
+from llm_adapter import query_llm
 import requests
 from tree import Tree, lemma
 from unidecode import unidecode
 from utils import read_tuples_list_from_csv
-from openai import OpenAI
 
 logging.basicConfig(level=logging.INFO)
 
@@ -188,38 +186,6 @@ def process_vocabulary(vocabulary, acronyms):
     return [v1 for v1, v2 in vocabulary], id_to_synonyms
 
 
-def query_ollama(model, prompt, options={}):
-    response = ollama.chat(
-        model=model,
-        messages=[
-            {
-                "role": "user",
-                "content": prompt,
-            },
-        ],
-        options=options,
-    )
-    return response["message"]["content"]
-
-
-def query_oai(model, prompt, base_url, options={}):
-    client = OpenAI(
-        base_url=base_url,
-        api_key=os.getenv("OPENAI_API_KEY")
-    )
-    completion = client.chat.completions.create(
-        model=model,
-        messages=[
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ],
-        **options
-    )
-    return completion.choices[0].message.content
-
-
 def query(
         model, 
         context, 
@@ -229,18 +195,7 @@ def query(
         base_url=None,
         options={}):
     """
-    Query the taxonomic relations of a list of terms given a context and a taxonomy,
-    using an Ollama model.
-
-    Parameters:
-    model (str): Ollama model tag to use.
-    context (str): Context to use in the query.
-    taxonomy (str): Taxonomy to use in the query.
-    terms (list): List of terms to classify.
-    options (dict): Options to use in the query.
-
-    Returns:
-    str: Response from the Ollama model.
+    Query the taxonomic relations of a list of terms given a context and a taxonomy.
     """
     formated_prompt = prompt.format(
         CONTEXT=context,
@@ -250,12 +205,19 @@ def query(
     logging.info('-' * 20 + "PROMPT" + '-' * 20)
     logging.info(formated_prompt)
     logging.info('-' * 60)
-    if backend == 'ollama':
-        response = query_ollama(model, formated_prompt, options)
-    elif backend == 'oai':
-        response = query_oai(model, formated_prompt, base_url, options)
-    else:   
-        raise ValueError(f"Unknown backend: {backend}")
+    
+    # For litellm, base_url is passed in kwargs if necessary
+    if base_url:
+        options["api_base"] = base_url
+    
+    # Optional backend normalization if model string doesn't have provider prefix
+    if backend == 'ollama' and not model.startswith('ollama/'):
+        model = f"ollama/{model}"
+    elif backend == 'oai' and not model.startswith('openai/'):
+        # Just an assumption for OpenAI format, though litellm can handle 'gpt-4' directly
+        pass 
+        
+    response = query_llm(model=model, prompt=formated_prompt, options=options)
     return response
 
 
@@ -660,15 +622,13 @@ def query_llm4ol(
     #print(formated_prompt)
     #print('-' * 60)
 
-    if backend == 'ollama':
-        response = query_ollama(model, formated_prompt, options)
-    elif backend == 'oai':
-        response = query_oai(model, formated_prompt, base_url, options)
-    else:   
-        raise ValueError(f"Unknown backend: {backend}")
-    #print('-' * 20 + "RESPONSE" + '-' * 20)
-    #print(response)
-    #print('-' * 60)
+    if base_url:
+        options["api_base"] = base_url
+        
+    if backend == 'ollama' and not model.startswith('ollama/'):
+        model = f"ollama/{model}"
+        
+    response = query_llm(model=model, prompt=formated_prompt, options=options)
     return response
 
 
