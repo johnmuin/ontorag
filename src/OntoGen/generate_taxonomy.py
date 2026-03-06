@@ -1066,11 +1066,19 @@ if __name__ == "__main__":
         model_params["num_ctx"] = args.num_ctx
     prompt_include_path = args.prompt_include_path
 
+    root_dirs = {str(Path(txt).resolve().parent) for txt in txt_files}
+    if len(root_dirs) != 1:
+        raise ValueError(
+            "All txt_files must live in the same directory for CLI usage."
+        )
+    root_dir = root_dirs.pop()
+
     generate_taxonomy(
-        category_seed_file,
-        txt_files,
-        model,
-        model_params,
-        num_iterations,
-        prompt_include_path,
+        root_dir=root_dir,
+        category_seed_file=category_seed_file,
+        txt_files=txt_files,
+        model=model,
+        model_params=model_params,
+        num_iterations=num_iterations,
+        prompt_include_path=prompt_include_path,
     )

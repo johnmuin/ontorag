@@ -1,0 +1,4 @@
+interface:
+  display_name: "OntoGen Pipeline"
+  short_description: "Generate taxonomies and OWL ontologies from papers"
+  default_prompt: "Use $ontogen-pipeline to turn local PDFs or text files into an ontology with OntoGen."

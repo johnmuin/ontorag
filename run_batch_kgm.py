@@ -21,8 +21,8 @@ def main():
     
     # Model Configuration
     # You can change these to Gemini or Deepseek or Ollama depending on your MCP setup
-    MODEL_TERMS = "gemini/gemini-3.1-pro-preview"
-    MODEL_GEN = "gemini/gemini-3.1-pro-preview"
+    MODEL_TERMS = "gemini/gemini-3.1-flash-lite-preview"
+    MODEL_GEN = "gemini/gemini-3.1-flash-lite-preview"
     
     MAIN_TOPIC = "Konjac Glucomannan (KGM)"
     
@@ -46,6 +46,16 @@ def main():
     # ---------------------------------------------------------
     print("\n--- STEP 1: Extracting Vocabulary & Terminology ---")
     for i, txt_file in enumerate(txt_files):
+        stem = Path(txt_file).stem
+        parent = Path(txt_file).parent
+        term_file = parent / (stem + ".terms.csv")
+        rela_file = parent / (stem + ".relationships.csv")
+        
+        # Resume ability: skip if files already exist
+        if term_file.exists() and rela_file.exists():
+            print(f"Skipping ({i+1}/{len(txt_files)}): {os.path.basename(txt_file)} (Already extracted)")
+            continue
+            
         print(f"Processing ({i+1}/{len(txt_files)}): {os.path.basename(txt_file)}")
         # This generates .terms.csv, .acronyms.csv, etc. in the same folder
         extract_terms(

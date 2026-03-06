@@ -904,3 +904,6 @@ wandb/*
 .vscode
 notebooks/wandb/*
 notebooks/data/*
+
+*test/
+categories/
